@@ -45,6 +45,19 @@ class TaskCreate(BaseModel):
     @field_validator("title", mode="before")
     @classmethod
     def validate_title(cls, value: object) -> str:
+        """Validate and normalize a task title.
+
+        Args:
+            value (object): The raw title value supplied for the field.
+
+        Returns:
+            str: The stripped, non-empty title.
+
+        Raises:
+            ValueError: If `value` is None, empty after stripping, or
+                longer than 200 characters.
+            TypeError: If `value` is not a string.
+        """
         if value is None:
             raise ValueError("title is required")
         if not isinstance(value, str):
@@ -70,6 +83,21 @@ class TaskUpdate(BaseModel):
     @field_validator("title", mode="before")
     @classmethod
     def validate_title(cls, value: object) -> Optional[str]:
+        """Validate and normalize an optional task title update.
+
+        Args:
+            value (object): The raw title value supplied for the field, or
+                None if the title is not being updated.
+
+        Returns:
+            Optional[str]: None if `value` is None, otherwise the
+                stripped, non-empty title.
+
+        Raises:
+            ValueError: If `value` is empty after stripping, or longer
+                than 200 characters.
+            TypeError: If `value` is not None and not a string.
+        """
         if value is None:
             return None
         if not isinstance(value, str):
@@ -114,6 +142,20 @@ class CommentCreate(BaseModel):
     @field_validator("text", mode="before")
     @classmethod
     def validate_text(cls, value: object) -> str:
+        """Validate a comment's text content.
+
+        Args:
+            value (object): The raw comment text supplied for the field.
+
+        Returns:
+            str: The validated comment text, unchanged.
+
+        Raises:
+            TypeError: If `value` is not a string.
+            ValueError: If `value` is blank after stripping, or longer
+                than MAX_COMMENT_LENGTH characters (raised by
+                validate_comment_text).
+        """
         if not isinstance(value, str):
             raise TypeError("text must be a string")
 
