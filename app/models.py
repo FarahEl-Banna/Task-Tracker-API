@@ -70,6 +70,27 @@ class TaskCreate(BaseModel):
             raise ValueError("title must be 200 characters or fewer")
         return cleaned_value
 
+    @field_validator("description", mode="before")
+    @classmethod
+    def validate_description(cls, value: object) -> str:
+        """Validate and normalize a task description.
+
+        Args:
+            value (object): The raw description value supplied for the
+                field, or None.
+
+        Returns:
+            str: `value` unchanged, or "" if `value` is None.
+
+        Raises:
+            TypeError: If `value` is not None and not a string.
+        """
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            raise TypeError("description must be a string")
+        return value
+
 
 class TaskUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -94,12 +115,12 @@ class TaskUpdate(BaseModel):
                 stripped, non-empty title.
 
         Raises:
-            ValueError: If `value` is empty after stripping, or longer
-                than 200 characters.
+            ValueError: If `value` is explicitly None, empty after
+                stripping, or longer than 200 characters.
             TypeError: If `value` is not None and not a string.
         """
         if value is None:
-            return None
+            raise ValueError("title cannot be null")
         if not isinstance(value, str):
             raise TypeError("title must be a string")
 
@@ -109,6 +130,65 @@ class TaskUpdate(BaseModel):
         if len(cleaned_value) > 200:
             raise ValueError("title must be 200 characters or fewer")
         return cleaned_value
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def validate_description(cls, value: object) -> str:
+        """Validate and normalize an optional task description update.
+
+        Args:
+            value (object): The raw description value supplied for the
+                field, or None if the description is not being updated.
+
+        Returns:
+            str: `value` unchanged, or "" if `value` is explicitly None.
+
+        Raises:
+            TypeError: If `value` is not None and not a string.
+        """
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            raise TypeError("description must be a string")
+        return value
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def validate_status(cls, value: object) -> object:
+        """Reject an explicit null status update.
+
+        Args:
+            value (object): The raw status value supplied for the field, or
+                None if the status is not being updated.
+
+        Returns:
+            object: `value` unchanged, for normal enum coercion.
+
+        Raises:
+            ValueError: If `value` is explicitly None.
+        """
+        if value is None:
+            raise ValueError("status cannot be null")
+        return value
+
+    @field_validator("priority", mode="before")
+    @classmethod
+    def validate_priority(cls, value: object) -> object:
+        """Reject an explicit null priority update.
+
+        Args:
+            value (object): The raw priority value supplied for the field,
+                or None if the priority is not being updated.
+
+        Returns:
+            object: `value` unchanged, for normal enum coercion.
+
+        Raises:
+            ValueError: If `value` is explicitly None.
+        """
+        if value is None:
+            raise ValueError("priority cannot be null")
+        return value
 
 
 class TaskResponse(BaseModel):

@@ -14,6 +14,67 @@ The storage layer (SQLite + SQLModel) is documented ahead of time in
 [`docs/adr/001-storage-layer.md`](docs/adr/001-storage-layer.md) so the
 reasoning is recorded alongside the database code.
 
+## Final Project
+
+Branch reviewed: `final-project`
+
+### What this submission demonstrates
+
+- Existing Task Tracker app still runs inside the intended course scope —
+  no new product features; the only `app/` changes are the two documented
+  bug fixes in `docs/release-evidence.md` / `docs/final-ai-review.md`.
+- CI (`.github/workflows/ci.yml`) runs the pytest suite on push and pull
+  request, with no shortcuts (`continue-on-error`, `|| true`, skipped
+  tests).
+- Docker image builds and runs with `/health` returning 200, as a non-root
+  user, with no `.env`/secrets baked in.
+- AI review, security, and ownership evidence is in `docs/`.
+
+### How to run locally
+
+```bash
+python -m venv venv
+source venv/bin/activate      # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
+curl http://localhost:8000/health
+```
+
+### How to run tests
+
+```bash
+pytest -v
+```
+
+### How to run with Docker
+
+```bash
+docker build -t task-tracker:dev .
+docker run --rm -p 8000:8000 task-tracker:dev
+curl http://localhost:8000/health
+```
+
+### Evidence files
+
+- [`docs/release-evidence.md`](docs/release-evidence.md)
+- [`docs/final-ai-review.md`](docs/final-ai-review.md)
+- [`docs/ai-playbook.md`](docs/ai-playbook.md)
+
+### AI assistance summary
+
+AI helped draft or review: CI, Docker, docs, security, debugging.
+
+I verified the work by: running the full pytest suite (51 passed), curling
+`/health` locally and in Docker, reviewing every AI-cited file/line by hand,
+and manually exercising the frontend against a live backend.
+
+One AI suggestion I rejected or corrected: an AI security finding graded
+missing authentication as a "High severity" defect; I downgraded it to
+*Partially correct* in `docs/security-review.md` because it's a documented,
+intentional scope exclusion (see ADR-001), not an oversight — see
+`docs/final-ai-review.md` for the full reasoning.
+
 ## Project Structure
 
 ```
@@ -48,7 +109,9 @@ task-tracker/
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.11 (the version pinned in CI and in the Dockerfile — the only
+  versions this app is actually verified against; other 3.x versions may
+  work but aren't confirmed)
 - pip
 
 ## Why SQLite?
@@ -75,13 +138,6 @@ The project uses SQLModel with a SQLite engine created from a local file,
 so FastAPI can work with it without a separate database server. The app
 creates the schema automatically on startup and uses a simple engine object
 for database operations.
-
-### Docker for later deployments
-
-Docker is not required for local development, but it is useful later when you
-want to package the API consistently for deployment. A future step could be
-to run the FastAPI app in a container and mount the SQLite file into a
-persistent volume so the database survives container restarts.
 
 ## Setup
 
@@ -188,9 +244,10 @@ The following are deliberately excluded from the current scope:
 
 - Authentication / user accounts
 - Multi-tenancy
-- Docker / containerization
 - Cloud deployment
 - Notifications / real-time updates
+- Docker / containerization for local development — added as a later,
+  optional step; see [Final Project Notes](#final-project-notes) below.
 
 ## Midproject Additions
 
@@ -257,3 +314,72 @@ framework, no build step) covering:
   whether it `POST`s or `PATCH`es).
 - The search/filter toolbar and comments modal described above.
 - Loading/ready/error UI states (`boardState`) while talking to the API.
+
+## Final Project Notes
+
+Beyond the midproject features above, the final project pass added CI,
+containerization, and a documented AI-collaboration process.
+
+### CI
+
+A GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push
+and on pull requests into `main`: it installs Python 3.11, installs the
+pinned `requirements.lock.txt`, and runs `pytest -v --tb=short`. There are
+no shortcuts — no `continue-on-error`, no `|| true`, no conditional skips —
+so CI cannot pass while tests are failing.
+
+### Docker
+
+Local development doesn't need Docker — the `uvicorn` workflow described
+above is the primary path. Docker was added as a later, optional step for
+running the API as a packaged container (e.g. for deployment). A
+multi-stage `Dockerfile` (plus `.dockerignore`) builds a `builder` stage
+that installs dependencies into a virtualenv, and a `runtime` stage that
+copies only the venv and `app/`, runs as a non-root user (`app`, UID 1000),
+and starts Uvicorn without `--reload`.
+
+Build the image:
+
+```bash
+docker build -t task-tracker:dev .
+```
+
+Run the container:
+
+```bash
+docker run --rm -p 8000:8000 task-tracker:dev
+```
+
+The image includes a container `HEALTHCHECK` against `GET /health`. The
+SQLite database is not persisted across container restarts unless you add
+a bind mount. See
+[`docs/adr/002-docker-containerization.md`](docs/adr/002-docker-containerization.md)
+for the full design rationale, alternatives considered, and known open
+questions (e.g. CI doesn't currently build or smoke-test the image).
+
+### Governance
+
+[`AGENTS.md`](AGENTS.md) defines guardrails for AI agents working in this
+repository: default to read-only, docs-first analysis; edit only `docs/`
+unless a user explicitly authorizes a specific minimal code fix; never
+paste or commit secrets; and label anything not backed by repository
+evidence as "not confirmed" rather than inventing it.
+
+### Agents / AI Collaboration Process
+
+The final project pass documents how AI tools were used and verified,
+rather than treating AI output as authoritative by default:
+
+- [`docs/ai-playbook.md`](docs/ai-playbook.md) — personal rules for when AI
+  is/isn't used, and how its output gets reviewed.
+- [`docs/security-review.md`](docs/security-review.md) and
+  [`docs/final-ai-review.md`](docs/final-ai-review.md) — an AI-assisted
+  security review (six findings) cross-checked line-by-line against the
+  code, including cases where an AI-assigned severity was downgraded (e.g.
+  missing auth is a documented scope exclusion, not an oversight) and
+  findings the AI missed entirely (unescaped `LIKE` wildcards,
+  unconditionally exposed `/docs`, sequential IDs).
+- [`docs/release-evidence.md`](docs/release-evidence.md) — a log of
+  commands actually run and their real output (local run, CI run, Docker
+  build/run, a bug-fix regression check), plus a claim-vs-reality audit of
+  this README and `CLAUDE.md` against the code.

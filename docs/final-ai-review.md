@@ -6,6 +6,10 @@
 - Docs-first/read-first guardrail included: yes — `AGENTS.md:92-93` ("Be docs-first: prefer documentation review or documentation changes before proposing code changes" and "Default to read-only analysis").
 - Unexpected app/frontend edits rule included: yes — `AGENTS.md:95-96` ("Do not modify `app/` unless the user explicitly authorizes one specific minimal fix" and "By default, edit only `docs/`").
 
+## app/ change made this pass (protected-path exception)
+
+Per the ground rule that `app/` may only change for a small bug fix, security fix, or documentation-supported correction, one change was made to `app/models.py` this pass: `TaskUpdate`'s (and, for the description case, `TaskCreate`'s) field validators did not account for an explicit JSON `null` on `title`, `status`, `priority`, or `description`, letting `None` reach non-nullable `str` columns on the `Task` table and crash `PATCH /tasks/{id}` with a 500 (found first on `title`, then checked against the other three fields for the same gap). `title`/`status`/`priority` now reject an explicit `null` with 422; `description` normalizes an explicit `null` to `""` instead, since it's an optional free-text field where "clear it" is a legitimate request. Also touched: the CORS `allow_origins` typo fix (`localhostt` → `localhost`) in `app/main.py`. Full evidence, the exact diff rationale, and regression test results (8 new tests, 51/51 passing) are in `docs/release-evidence.md` under "Bug fix evidence."
+
 ## AI code review mini-log
 
 | AI comment | Grade: Useful / Noise / Wrong | Reason | Verification or decision |

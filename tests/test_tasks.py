@@ -39,6 +39,16 @@ def test_create_task_blank_title_returns_422(client: TestClient):
     assert response.status_code == 422
 
 
+def test_create_task_description_null_defaults_to_empty_string(client: TestClient):
+    response = client.post(
+        "/tasks",
+        json={"title": "No description supplied", "description": None},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["description"] == ""
+
+
 def test_create_task_invalid_priority_returns_422(client: TestClient):
     response = client.post(
         "/tasks",
@@ -218,6 +228,91 @@ def test_patch_partial_update_keeps_other_fields(client: TestClient, created_tas
     assert body["status"] == created_task["status"]
     assert body["priority"] == created_task["priority"]
     assert body["assignee"] == created_task["assignee"]
+
+
+def test_patch_task_title_null_returns_422(client: TestClient, created_task: dict):
+    task_id = created_task["id"]
+
+    response = client.patch(
+        f"/tasks/{task_id}",
+        json={"title": None},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_task_title_omitted_leaves_title_unchanged(client: TestClient, created_task: dict):
+    task_id = created_task["id"]
+
+    response = client.patch(
+        f"/tasks/{task_id}",
+        json={"status": "InProgress"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == created_task["title"]
+
+
+def test_patch_task_description_null_clears_description(client: TestClient, created_task: dict):
+    task_id = created_task["id"]
+
+    response = client.patch(
+        f"/tasks/{task_id}",
+        json={"description": None},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["description"] == ""
+
+
+def test_patch_task_status_null_returns_422(client: TestClient, created_task: dict):
+    task_id = created_task["id"]
+
+    response = client.patch(
+        f"/tasks/{task_id}",
+        json={"status": None},
+    )
+
+    assert response.status_code == 422
+
+    unchanged = client.get(f"/tasks/{task_id}")
+    assert unchanged.json()["status"] == created_task["status"]
+
+
+def test_patch_task_priority_null_returns_422(client: TestClient, created_task: dict):
+    task_id = created_task["id"]
+
+    response = client.patch(
+        f"/tasks/{task_id}",
+        json={"priority": None},
+    )
+
+    assert response.status_code == 422
+
+    unchanged = client.get(f"/tasks/{task_id}")
+    assert unchanged.json()["priority"] == created_task["priority"]
+
+
+def test_patch_task_status_invalid_value_returns_422(client: TestClient, created_task: dict):
+    task_id = created_task["id"]
+
+    response = client.patch(
+        f"/tasks/{task_id}",
+        json={"status": "Impossible"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_task_priority_invalid_value_returns_422(client: TestClient, created_task: dict):
+    task_id = created_task["id"]
+
+    response = client.patch(
+        f"/tasks/{task_id}",
+        json={"priority": "Impossible"},
+    )
+
+    assert response.status_code == 422
 
 
 def test_patch_not_found_returns_404(client: TestClient):
